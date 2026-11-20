@@ -1,0 +1,110 @@
+import { DarkTheme, DefaultTheme, type Theme } from 'expo-router/react-navigation';
+
+/**
+ * JS mirror of the CSS variables in `global.css`, for places that need a color value in
+ * JS (navigation, Reanimated, SVG). Keep both files in sync.
+ */
+export const THEME = {
+  light: {
+    background: 'hsl(0 0% 100%)',
+    foreground: 'hsl(218 17% 9%)',
+    card: 'hsl(0 0% 100%)',
+    cardForeground: 'hsl(218 17% 9%)',
+    popover: 'hsl(0 0% 100%)',
+    popoverForeground: 'hsl(218 17% 9%)',
+    primary: 'hsl(46 98% 51%)',
+    primaryForeground: 'hsl(218 17% 9%)',
+    secondary: 'hsl(210 10% 96%)',
+    secondaryForeground: 'hsl(218 17% 9%)',
+    muted: 'hsl(210 10% 96%)',
+    mutedForeground: 'hsl(208 8% 44%)',
+    accent: 'hsl(47 95% 92%)',
+    accentForeground: 'hsl(218 17% 9%)',
+    destructive: 'hsl(358 77% 56%)',
+    destructiveForeground: 'hsl(0 0% 100%)',
+    border: 'hsl(220 13% 91%)',
+    input: 'hsl(220 13% 91%)',
+    ring: 'hsl(46 98% 51%)',
+    radius: '0.75rem',
+    success: 'hsl(128 68% 41%)',
+    warning: 'hsl(34 92% 59%)',
+    info: 'hsl(213 86% 51%)',
+    brandTint: 'hsl(46 92% 95%)',
+    primaryStrong: 'hsl(46 98% 29%)',
+    successStrong: 'hsl(128 68% 29%)',
+    warningStrong: 'hsl(34 92% 32%)',
+    destructiveStrong: 'hsl(358 77% 46%)',
+    successSolid: 'hsl(128 68% 31%)',
+    successTint: 'hsl(128 55% 93%)',
+    warningTint: 'hsl(34 90% 93%)',
+    destructiveTint: 'hsl(358 80% 95%)',
+    infoTint: 'hsl(213 86% 95%)',
+  },
+  dark: {
+    background: 'hsl(216 18% 7%)',
+    foreground: 'hsl(0 0% 98%)',
+    card: 'hsl(216 16% 10%)',
+    cardForeground: 'hsl(0 0% 98%)',
+    popover: 'hsl(216 16% 10%)',
+    popoverForeground: 'hsl(0 0% 98%)',
+    primary: 'hsl(46 98% 51%)',
+    primaryForeground: 'hsl(218 17% 9%)',
+    secondary: 'hsl(215 14% 16%)',
+    secondaryForeground: 'hsl(0 0% 98%)',
+    muted: 'hsl(215 14% 16%)',
+    mutedForeground: 'hsl(213 9% 65%)',
+    accent: 'hsl(46 40% 16%)',
+    accentForeground: 'hsl(0 0% 98%)',
+    destructive: 'hsl(358 70% 58%)',
+    destructiveForeground: 'hsl(0 0% 100%)',
+    border: 'hsl(215 14% 20%)',
+    input: 'hsl(215 14% 20%)',
+    ring: 'hsl(46 98% 51%)',
+    radius: '0.75rem',
+    success: 'hsl(128 55% 45%)',
+    warning: 'hsl(34 92% 59%)',
+    info: 'hsl(213 86% 58%)',
+    brandTint: 'hsl(46 30% 12%)',
+    primaryStrong: 'hsl(46 98% 55%)',
+    successStrong: 'hsl(128 55% 60%)',
+    warningStrong: 'hsl(34 92% 65%)',
+    destructiveStrong: 'hsl(358 77% 68%)',
+    successSolid: 'hsl(128 68% 31%)',
+    successTint: 'hsl(128 30% 15%)',
+    warningTint: 'hsl(34 40% 15%)',
+    destructiveTint: 'hsl(358 35% 16%)',
+    infoTint: 'hsl(213 40% 16%)',
+  },
+};
+
+/** The 3D "you are here" character (no CSS mirror: only used by three.js). Shirt/pants/bag use THEME tokens. */
+export const AVATAR_COLORS = {
+  skin: 'hsl(27 52% 62%)',
+  hair: 'hsl(24 28% 14%)',
+  shoes: 'hsl(218 12% 22%)',
+};
+
+export const NAV_THEME: Record<'light' | 'dark', Theme> = {
+  light: {
+    ...DefaultTheme,
+    colors: {
+      background: THEME.light.background,
+      border: THEME.light.border,
+      card: THEME.light.card,
+      notification: THEME.light.destructive,
+      primary: THEME.light.primary,
+      text: THEME.light.foreground,
+    },
+  },
+  dark: {
+    ...DarkTheme,
+    colors: {
+      background: THEME.dark.background,
+      border: THEME.dark.border,
+      card: THEME.dark.card,
+      notification: THEME.dark.destructive,
+      primary: THEME.dark.primary,
+      text: THEME.dark.foreground,
+    },
+  },
+};

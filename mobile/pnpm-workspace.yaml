@@ -1,0 +1,3 @@
+patchedDependencies:
+  react-native-css-interop@0.2.7: patches/react-native-css-interop@0.2.7.patch
+  three@0.187.0: patches/three@0.187.0.patch

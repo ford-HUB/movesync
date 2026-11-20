@@ -1,0 +1,26 @@
+diff --git a/build/three.core.js b/build/three.core.js
+index 0ee9b6d588348c3177b91d6093cfe8b167778db8..e275d88cda400fd4fcf6a21d53a51bdf7c10eb96 100644
+--- a/build/three.core.js	
++++ b/build/three.core.js
+@@ -57407,7 +57407,7 @@ class Clock {
+ 		 */
+ 		this.running = false;
+ 
+-		warn( 'Clock: This module has been deprecated. Please use THREE.Timer instead.' ); // @deprecated, r183
++		// @deprecated, r183 (warning removed by MoveSync patch: @react-three/fiber still creates a Clock)
+ 
+ 	}
+ 
+diff --git a/src/core/Clock.js b/src/core/Clock.js
+index 0a54131792708c54d3ef21530a7087a25b0895a7..3df38fae6e9432ea87b88c36292b530f0131bc9b 100644
+--- a/src/core/Clock.js	
++++ b/src/core/Clock.js
+@@ -58,7 +58,7 @@ class Clock {
+ 		 */
+ 		this.running = false;
+ 
+-		warn( 'Clock: This module has been deprecated. Please use THREE.Timer instead.' ); // @deprecated, r183
++		// @deprecated, r183 (warning removed by MoveSync patch: @react-three/fiber still creates a Clock)
+ 
+ 	}
+ 

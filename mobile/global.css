@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * MoveSync theme tokens — values from the `movesync-design` skill (sampled from the boards).
+ * Keep in sync with src/theme/colors.ts. Light mode is the reference design; the dark
+ * values are derived (dark mode isn't designed on the boards yet).
+ */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 218 17% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 17% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 17% 9%;
+    --primary: 46 98% 51%;
+    --primary-foreground: 218 17% 9%;
+    --secondary: 210 10% 96%;
+    --secondary-foreground: 218 17% 9%;
+    --muted: 210 10% 96%;
+    --muted-foreground: 208 8% 44%;
+    --accent: 47 95% 92%;
+    --accent-foreground: 218 17% 9%;
+    --destructive: 358 77% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 46 98% 51%;
+    --radius: 0.75rem;
+
+    /* MoveSync additions */
+    --success: 128 68% 41%;
+    --warning: 34 92% 59%;
+    --info: 213 86% 51%;
+    --brand-tint: 46 92% 95%;
+    --primary-strong: 46 98% 29%;
+    --success-strong: 128 68% 29%;
+    --warning-strong: 34 92% 32%;
+    --destructive-strong: 358 77% 46%;
+    --success-solid: 128 68% 31%;
+    /* tint backgrounds for badges / callouts / selected cards */
+    --success-tint: 128 55% 93%;
+    --warning-tint: 34 90% 93%;
+    --destructive-tint: 358 80% 95%;
+    --info-tint: 213 86% 95%;
+  }
+
+  .dark:root {
+    --background: 216 18% 7%;
+    --foreground: 0 0% 98%;
+    --card: 216 16% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 216 16% 10%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 46 98% 51%;
+    --primary-foreground: 218 17% 9%;
+    --secondary: 215 14% 16%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 215 14% 16%;
+    --muted-foreground: 213 9% 65%;
+    --accent: 46 40% 16%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 358 70% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 215 14% 20%;
+    --input: 215 14% 20%;
+    --ring: 46 98% 51%;
+
+    --success: 128 55% 45%;
+    --warning: 34 92% 59%;
+    --info: 213 86% 58%;
+    --brand-tint: 46 30% 12%;
+    --primary-strong: 46 98% 55%;
+    --success-strong: 128 55% 60%;
+    --warning-strong: 34 92% 65%;
+    --destructive-strong: 358 77% 68%;
+    --success-solid: 128 68% 31%;
+    --success-tint: 128 30% 15%;
+    --warning-tint: 34 40% 15%;
+    --destructive-tint: 358 35% 16%;
+    --info-tint: 213 40% 16%;
+  }
+}
+
+/* Web font stacks (used by Fonts.web in src/constants/theme.ts). */
+:root {
+  --font-display:
+    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
+    Segoe UI Symbol, Noto Color Emoji;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
