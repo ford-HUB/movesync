@@ -77,6 +77,7 @@ export const OCCUPANCY_ORDER: OccupancyStatus[] = ['available', 'nearly_full', '
 export const REGISTRATION_STATUS: Record<RegistrationStatus, { label: string; tone: StatusTone }> = {
   pending_review: { label: 'Pending Verification', tone: 'warning' },
   under_review: { label: 'Under Review', tone: 'warning' },
+  correction_requested: { label: 'Corrections Needed', tone: 'warning' },
   approved: { label: 'Approved', tone: 'success' },
   rejected: { label: 'Rejected', tone: 'destructive' },
 };

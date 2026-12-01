@@ -16,13 +16,13 @@ import { routeTo } from '@/constants/routes';
 import { OCCUPANCY_ORDER, OCCUPANCY_STATUS, TONE_CLASSES } from '@/constants/status';
 import { useVehicle } from '@/hooks/use-transit';
 import { cn } from '@/lib/utils';
-import { useCommuterStore } from '@/store/commuter-store';
+import { useMyRide } from '@/hooks/use-my-ride';
 
 /** Vehicle Occupancy (commuter board #6) + Set as My Ride confirmation (#7). */
 export function VehicleOccupancyPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: v } = useVehicle(id);
-  const setMyRide = useCommuterStore((s) => s.setMyRide);
+  const { setMyRide } = useMyRide();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (

@@ -63,8 +63,7 @@ export function poseAt(line: LiveLine, km: number): VehiclePose {
 /** Vehicles loop: after the last stop they start the line again from the first. */
 export function vehicleKmAt(seed: FleetSeed, line: LiveLine, simSeconds: number) {
   const length = lineLengthKm(line);
-  const km = seed.startKm + (seed.speedKph * simSeconds) / 3600;
-  return ((km % length) + length) % length;
+  return Math.min(length, Math.max(0, seed.startKm + (seed.speedKph * simSeconds) / 3600));
 }
 
 export function sliceLine(line: LiveLine, fromKm: number, toKm: number): LatLng[] {

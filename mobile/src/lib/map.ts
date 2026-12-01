@@ -99,7 +99,12 @@ export function staticMapUrl(opts: {
 }
 
 /** Center + zoom that fits all coordinates into a width×height box with padding. */
-export function fitBounds(coords: LatLng[], width: number, height: number, padding = 48) {
+export type FitPadding = number | { top: number; right: number; bottom: number; left: number };
+
+export function fitBounds(coords: LatLng[], width: number, height: number, padding: FitPadding = 48) {
+  const pad = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
+  const innerWidth = width - pad.left - pad.right;
+  const innerHeight = height - pad.top - pad.bottom;
   const lats = coords.map((c) => c.lat);
   const lngs = coords.map((c) => c.lng);
   const center = {
@@ -108,14 +113,15 @@ export function fitBounds(coords: LatLng[], width: number, height: number, paddi
   };
   let zoom = 16;
   while (zoom > 3) {
-    const pts = coords.map((c) => projectToMap(c, center, zoom, width, height));
-    const fits = pts.every(
-      (p) => p.x >= padding && p.x <= width - padding && p.y >= padding && p.y <= height - padding
-    );
+    const pts = coords.map((c) => projectToMap(c, center, zoom, innerWidth, innerHeight));
+    const fits = pts.every((p) => p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight);
     if (fits) break;
     zoom -= 0.25;
   }
-  return { center, zoom };
+  const shiftX = (pad.left - pad.right) / 2;
+  const shiftY = (pad.top - pad.bottom) / 2;
+  if (shiftX === 0 && shiftY === 0) return { center, zoom };
+  return { center: unprojectFromMap(width / 2 - shiftX, height / 2 - shiftY, center, zoom, width, height), zoom };
 }
 
 export const TILE_SIZE = 512;

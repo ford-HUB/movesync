@@ -9,7 +9,7 @@ import { Text } from '@/components/ui/text';
 import { env } from '@/config/env';
 import type { StatusTone } from '@/constants/status';
 import { useThemeColors } from '@/hooks/use-theme-colors';
-import { fitBounds, projectWithCamera, staticMapUrl, unprojectFromMap } from '@/lib/map';
+import { fitBounds, projectWithCamera, staticMapUrl, unprojectFromMap, type FitPadding } from '@/lib/map';
 import { cn } from '@/lib/utils';
 import type { LatLng, VehicleType } from '@/types/transit';
 
@@ -45,6 +45,7 @@ type StaticMapProps = {
   zoom?: number;
   /** Fit the view to these coordinates instead of center/zoom. */
   fitTo?: LatLng[];
+  fitPadding?: FitPadding;
   markers?: MapMarker[];
   paths?: MapPath[];
   className?: string;
@@ -79,6 +80,7 @@ export function StaticMap({
   center,
   zoom = 14,
   fitTo,
+  fitPadding = 56,
   markers = [],
   paths = [],
   className,
@@ -96,7 +98,7 @@ export function StaticMap({
 
   const view =
     ready && fitTo && fitTo.length > 1
-      ? fitBounds(fitTo, size.width, size.height, 56)
+      ? fitBounds(fitTo, size.width, size.height, fitPadding)
       : { center: center ?? fitTo?.[0] ?? { lat: 10.316, lng: 123.959 }, zoom };
 
   const project = (coord: LatLng) =>

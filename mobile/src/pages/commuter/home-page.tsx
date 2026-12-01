@@ -13,22 +13,20 @@ import { VehicleListItem } from '@/components/transit/vehicle-list-item';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ROUTES, routeTo } from '@/constants/routes';
-import { useFleetSimulation } from '@/hooks/use-fleet-simulation';
+import { nearestStop, useFleetSimulation } from '@/hooks/use-fleet-simulation';
 import { useLiveFleet, useNearbyVehicles, useTransitRoute, useUserLocation } from '@/hooks/use-transit';
-import { DEFAULT_WAITING_STOP_ID } from '@/mocks/live-fleet';
-import { MOCK_USER_HEADING } from '@/mocks/routes';
-import { useCommuterStore } from '@/store/commuter-store';
+import { useMyRide } from '@/hooks/use-my-ride';
 import type { Vehicle } from '@/types/transit';
 
 export function CommuterHomePage() {
   const insets = useSafeAreaInsets();
-  const { data: vehicles } = useNearbyVehicles();
-  const { data: fleet } = useLiveFleet();
-  const { passing, waitingStop } = useFleetSimulation(fleet, DEFAULT_WAITING_STOP_ID);
-  const stopName = waitingStop?.name ?? 'your stop';
   const { data: me } = useUserLocation();
+  const { data: vehicles } = useNearbyVehicles(me);
+  const { data: fleet } = useLiveFleet(me);
+  const { passing, waitingStop } = useFleetSimulation(fleet, nearestStop(fleet?.stops ?? [], me)?.id ?? '');
+  const stopName = waitingStop?.name ?? 'your stop';
   const [selected, setSelected] = useState<Vehicle | null>(null);
-  const myRideId = useCommuterStore((s) => s.myRideVehicleId);
+  const { vehicleId: myRideId } = useMyRide();
   const myRide = vehicles?.find((v) => v.id === myRideId);
   const { data: nearestRoute } = useTransitRoute(vehicles?.[0]?.routeId);
 
@@ -78,7 +76,7 @@ export function CommuterHomePage() {
                 vehicleType: v.type,
                 label: v.name,
               })),
-              ...(me ? [{ id: 'me', kind: 'user' as const, coord: me, heading: MOCK_USER_HEADING }] : []),
+              ...(me ? [{ id: 'me', kind: 'user' as const, coord: me }] : []),
             ]}
           />
         </Pressable>

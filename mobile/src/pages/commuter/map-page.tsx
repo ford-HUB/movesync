@@ -8,7 +8,7 @@ import {
   SearchIcon,
 } from 'lucide-react-native';
 import { memo, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Polyline } from 'react-native-svg';
 
@@ -29,17 +29,17 @@ import { VehicleModelsLayer, type ModelVehicle } from '@/components/transit/vehi
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ROUTES, routeTo } from '@/constants/routes';
-import { useFleetSimulation, type LiveVehicle } from '@/hooks/use-fleet-simulation';
+import { nearestStop, useFleetSimulation, type LiveVehicle } from '@/hooks/use-fleet-simulation';
 import { useThemeColors } from '@/hooks/use-theme-colors';
 import { useLiveFleet, useUserLocation } from '@/hooks/use-transit';
 import { projectOntoLine, sliceLine } from '@/lib/fleet-sim';
 import { distanceKm } from '@/lib/geo';
-import { panZoomView, type MapView } from '@/lib/map';
-import { DEFAULT_WAITING_STOP_ID } from '@/mocks/live-fleet';
-import type { LatLng, LiveFleet, LiveLine, LiveStop } from '@/types/transit';
+import { clampZoom, fitBounds, panZoomView, type MapView } from '@/lib/map';
+import type { LatLng, LiveFleet, LiveLine, LiveStop, VehicleType } from '@/types/transit';
 
 const START_ZOOM = 14.7;
 const FOCUS_ZOOM = 15.8;
+const TAB_BAR_HEIGHT = 64;
 const TRAVELED_TAIL_KM = 1.2;
 /** Farther than this from every route line counts as off the road, so we show the walk to the stop. */
 const OFF_ROAD_KM = 0.02;
@@ -57,8 +57,10 @@ function walkToStop(me: LatLng | undefined, fleet: LiveFleet | undefined, stop: 
   return { from: me, to: stop.coord, minutes };
 }
 
-const hasModel = (v: LiveVehicle): v is LiveVehicle & { vehicle: { type: ModelVehicle['type'] } } =>
-  v.vehicle.type === 'bus' || v.vehicle.type === 'uv_express';
+const drawsIn3D = (vehicle: { type: VehicleType; modelId: string | null }) =>
+  vehicle.type === 'bus' || vehicle.type === 'uv_express' || vehicle.modelId !== null;
+
+const hasModel = (v: LiveVehicle) => drawsIn3D(v.vehicle);
 
 type Project = MapLayerProps['project'];
 type Size = MapLayerProps['size'];
@@ -74,18 +76,20 @@ function toModelVehicles(fleet: LiveFleet | undefined): ModelVehicle[] {
   return fleet.seeds.flatMap((seed) => {
     const vehicle = fleet.vehicles.find((v) => v.id === seed.vehicleId);
     const line = fleet.lines.find((l) => l.routeId === seed.routeId);
-    if (!vehicle || !line || (vehicle.type !== 'bus' && vehicle.type !== 'uv_express')) return [];
-    return [{ id: vehicle.id, type: vehicle.type, occupancy: vehicle.occupancy, seed, line }];
+    if (!vehicle || !line || !drawsIn3D(vehicle)) return [];
+    return [{ id: vehicle.id, type: vehicle.type, modelId: vehicle.modelId, occupancy: vehicle.occupancy, seed, line }];
   });
 }
 
 /** Map View — live fleet around the rider (commuter board #3, extended with live 3D vehicles). */
 export function CommuterMapPage() {
   const insets = useSafeAreaInsets();
+  const screen = useWindowDimensions();
   const colors = useThemeColors();
   const { data: me } = useUserLocation();
-  const { data: fleet } = useLiveFleet();
-  const [waitingStopId, setWaitingStopId] = useState(DEFAULT_WAITING_STOP_ID);
+  const { data: fleet } = useLiveFleet(me);
+  const [chosenStopId, setWaitingStopId] = useState('');
+  const waitingStopId = chosenStopId || (nearestStop(fleet?.stops ?? [], me)?.id ?? '');
   const [movedView, setMovedView] = useState<MapView | null>(null);
   const [selectedId, setSelectedId] = useState<string>();
   const [sheetId, setSheetId] = useState<string>();
@@ -104,9 +108,15 @@ export function CommuterMapPage() {
   if (!framed && me && firstToCome) {
     setFramed(true);
     const v = firstToCome.pose.coord;
-    const midpoint = { center: { lat: (me.lat + v.lat) / 2, lng: (me.lng + v.lng) / 2 }, zoom: START_ZOOM };
-    // Nudge content left so the waiting stop clears the FAB column on the right.
-    setMovedView(panZoomView(midpoint, -70, 0, 0, 0, 0));
+    const mapHeight = screen.height - TAB_BAR_HEIGHT - insets.bottom;
+    if (screen.width > 0 && mapHeight > 0) {
+      const frame = [me, v, ...(waitingStop ? [waitingStop.coord] : [])];
+      const fit = fitBounds(frame, screen.width, mapHeight, { top: insets.top + 80, right: 80, bottom: 180, left: 40 });
+      setMovedView({ center: fit.center, zoom: clampZoom(Math.min(fit.zoom, START_ZOOM)) });
+    } else {
+      const midpoint = { center: { lat: (me.lat + v.lat) / 2, lng: (me.lng + v.lng) / 2 }, zoom: START_ZOOM };
+      setMovedView(panZoomView(midpoint, -70, 0, 0, 0, 0));
+    }
   }
 
   const openVehicle = (id: string, centerOnIt = false) => {

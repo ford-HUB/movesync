@@ -15,7 +15,7 @@ import { ROUTES, routeTo } from '@/constants/routes';
 import { useResolvedEndpoint, useTripPlan } from '@/hooks/use-transit';
 import { formatClockTime, formatDuration } from '@/lib/format';
 import { rideLegs, rideName } from '@/lib/trip';
-import { useCommuterStore } from '@/store/commuter-store';
+import { useMyRide } from '@/hooks/use-my-ride';
 import { useTripPlanStore } from '@/store/trip-plan-store';
 
 /** One trip option, step by step, with the live vehicle to catch. */
@@ -25,8 +25,7 @@ export function TripPlanDetailsPage() {
   const fromPlace = useResolvedEndpoint(from);
   const toPlace = useResolvedEndpoint(to);
   const { data: options, isLoading } = useTripPlan(fromPlace, toPlace);
-  const myRideId = useCommuterStore((s) => s.myRideVehicleId);
-  const setMyRide = useCommuterStore((s) => s.setMyRide);
+  const { vehicleId: myRideId, setMyRide } = useMyRide();
   const [justSet, setJustSet] = useState(false);
   const option = options?.find((o) => o.id === id);
   const firstRide = option ? rideLegs(option)[0] : undefined;
@@ -118,8 +117,8 @@ export function TripPlanDetailsPage() {
 
         {firstRide && (
           <InfoCallout title="Good to know">
-            Fares follow the standard fare matrix and are estimates. Bring coins or small bills, and tell the driver
-            where you’ll get off.
+            Fares are estimates from the LTFRB fare matrix. Students, seniors and PWD get 20% off with a valid ID.
+            Bring coins or small bills, and tell the driver where you’ll get off.
           </InfoCallout>
         )}
       </View>

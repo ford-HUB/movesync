@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/text';
 import { ROUTES, routeTo } from '@/constants/routes';
 import { OCCUPANCY_STATUS } from '@/constants/status';
 import { useRouteSummary, useVehicleSearch } from '@/hooks/use-transit';
+import { discountedFare, fareDiscountPercent } from '@/lib/fares';
 import { formatPeso } from '@/lib/format';
 import { rideName } from '@/lib/trip';
 import { useTripPlanStore } from '@/store/trip-plan-store';
@@ -92,9 +93,12 @@ export function RouteDetailsPage() {
         <View className="flex-row gap-2">
           <Stat value={String(route.stops.length)} label="Stops" />
           <Stat value={`${route.distanceKm} km`} label="Length" />
-          <Stat value={formatPeso(route.fare.min, route.fare.max)} label="Fare" />
+          <Stat value={formatPeso(route.fare.min, route.fare.max)} label="Estimated fare" />
           <Stat value={String(route.activeVehicles)} label="Running" />
         </View>
+        <Text variant="muted" className="text-xs">
+          Students, seniors and PWD pay {formatPeso(discountedFare(route.fare.min), discountedFare(route.fare.max))} ({fareDiscountPercent()}% off with a valid ID).
+        </Text>
 
         <SegmentedControl
           options={[

@@ -10,6 +10,7 @@ import { SegmentedControl } from '@/components/shared/segmented-control';
 import { OccupancyBadge } from '@/components/shared/status-badge';
 import { StopTimeline } from '@/components/shared/stop-timeline';
 import { VehicleIllustration } from '@/components/shared/vehicle-illustration';
+import { PlyModelView } from '@/components/transit/ply-model-view';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ROUTES, routeTo } from '@/constants/routes';
@@ -17,7 +18,6 @@ import { VEHICLE_TYPES } from '@/constants/vehicle-types';
 import { useTransitRoute, useVehicle } from '@/hooks/use-transit';
 import { stopTimelineItems } from '@/pages/commuter/timeline';
 
-/** Vehicle Details — expanded (commuter board #10). */
 export function VehicleDetailsPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: v } = useVehicle(id);
@@ -38,7 +38,13 @@ export function VehicleDetailsPage() {
         <LoadingState />
       ) : (
         <View className="gap-4">
-          <VehicleIllustration type={v.type} className="h-44 self-center" />
+          <PlyModelView
+            modelId={v.modelId}
+            type={v.type}
+            label={`3D model of ${v.plateNumber}`}
+            className="h-56"
+            fallback={<VehicleIllustration type={v.type} className="h-44 self-center" />}
+          />
           <SegmentedControl
             options={[
               { value: 'details', label: 'Details' },

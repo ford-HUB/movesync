@@ -8,6 +8,7 @@ export type Stop = { id: string; name: string; coord: LatLng };
 
 export type TransitRoute = {
   id: string;
+  fareType?: VehicleType | 'modern_jeepney';
   /** Rider-facing label, e.g. "To Lapu-Lapu". */
   name: string;
   /** Route code painted on the vehicle, e.g. "04B". */
@@ -27,8 +28,8 @@ export type Vehicle = {
   /** e.g. "Jeepney 04B". */
   name: string;
   plateNumber: string;
-  /** Seats. */
   capacity: number;
+  modelId: string | null;
   /** Rider-facing occupancy level on the boards' 0–5 scale (0–2 / 3–4 / 5). */
   occupancyLevel: number;
   occupancy: OccupancyStatus;

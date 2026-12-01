@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { lineLengthKm, poseAt, predictArrival, vehicleKmAt } from '@/lib/fleet-sim';
+import { lineLengthKm, poseAt, vehicleKmAt } from '@/lib/fleet-sim';
 import { distanceKm } from '@/lib/geo';
+import { liveSecondsNow } from '@/lib/live-clock';
 import type { FleetSeed, LiveFleet, LiveLine, LiveStop, Vehicle, VehiclePose } from '@/types/transit';
 
-// Mock of the live fleet feed: the demo clock runs faster than real time so movement is visible.
-const SIM_TIME_SCALE = 4;
-const TICK_MS = 100;
-/** Only vehicles this close (along their route) count as "coming to your stop". */
+const TICK_MS = 250;
 export const NEAR_RADIUS_KM = 4;
 
 export type Arrival = { stopKm: number; distanceKm: number; etaMin: number };
@@ -17,31 +15,26 @@ export type LiveVehicle = {
   seed: FleetSeed;
   line: LiveLine;
   pose: VehiclePose;
-  /** Set when the vehicle is near and its route still passes the waiting stop. */
   arrival: Arrival | null;
 };
 
-function nearestStopName(stops: LiveStop[], vehicle: VehiclePose) {
+export function nearestStop(stops: LiveStop[], coord: { lat: number; lng: number } | undefined) {
+  if (!coord) return undefined;
   let best: LiveStop | undefined;
-  for (const s of stops) {
-    if (!best || distanceKm(s.coord, vehicle.coord) < distanceKm(best.coord, vehicle.coord)) best = s;
+  for (const stop of stops) {
+    if (!best || distanceKm(stop.coord, coord) < distanceKm(best.coord, coord)) best = stop;
   }
-  return best ? `Near ${best.name}` : '—';
+  return best;
 }
 
 export function useFleetSimulation(fleet: LiveFleet | undefined, waitingStopId: string) {
-  const [startedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(startedAt);
+  const [seconds, setSeconds] = useState(liveSecondsNow);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), TICK_MS);
+    const id = setInterval(() => setSeconds(liveSecondsNow()), TICK_MS);
     return () => clearInterval(id);
   }, []);
 
-  const simSecondsAt = (ms: number) => ((ms - startedAt) / 1000) * SIM_TIME_SCALE;
-  const simSeconds = simSecondsAt(now);
-  // Stable identity keeps the memoized 3D layer from re-rendering on every tick.
-  const simSecondsNow = useCallback(() => ((Date.now() - startedAt) / 1000) * SIM_TIME_SCALE, [startedAt]);
   const waitingStop = fleet?.stops.find((s) => s.id === waitingStopId);
 
   const vehicles: LiveVehicle[] = [];
@@ -49,9 +42,13 @@ export function useFleetSimulation(fleet: LiveFleet | undefined, waitingStopId: 
     const line = fleet?.lines.find((l) => l.routeId === seed.routeId);
     const base = fleet?.vehicles.find((v) => v.id === seed.vehicleId);
     if (!line || !base || lineLengthKm(line) === 0) continue;
-    const pose = poseAt(line, vehicleKmAt(seed, line, simSeconds));
-    const ahead = predictArrival(line, pose.km, waitingStopId, seed.speedKph);
-    const arrival = ahead && ahead.distanceKm <= NEAR_RADIUS_KM ? ahead : null;
+    const pose = poseAt(line, vehicleKmAt(seed, line, seconds));
+    const stopOnLine = line.stops.find((s) => s.stopId === waitingStopId);
+    const ahead = stopOnLine && stopOnLine.km >= pose.km ? stopOnLine.km - pose.km : null;
+    const arrival =
+      ahead !== null && ahead <= NEAR_RADIUS_KM
+        ? { stopKm: stopOnLine!.km, distanceKm: Math.round(ahead * 10) / 10, etaMin: Math.max(1, base.etaMin) }
+        : null;
     vehicles.push({
       seed,
       line,
@@ -60,10 +57,8 @@ export function useFleetSimulation(fleet: LiveFleet | undefined, waitingStopId: 
       vehicle: {
         ...base,
         coord: pose.coord,
-        currentLocation: fleet ? nearestStopName(fleet.stops, pose) : base.currentLocation,
-        etaMin: arrival ? Math.max(1, Math.round(arrival.etaMin)) : base.etaMin,
         distanceKm: arrival
-          ? Math.round(arrival.distanceKm * 10) / 10
+          ? arrival.distanceKm
           : waitingStop
             ? Math.round(distanceKm(pose.coord, waitingStop.coord) * 10) / 10
             : base.distanceKm,
@@ -75,11 +70,5 @@ export function useFleetSimulation(fleet: LiveFleet | undefined, waitingStopId: 
     .filter((v): v is LiveVehicle & { arrival: Arrival } => v.arrival !== null)
     .sort((a, b) => a.arrival.etaMin - b.arrival.etaMin);
 
-  return {
-    vehicles,
-    passing,
-    waitingStop,
-    /** Read inside the render loop of the 3D layer for smooth, per-frame motion. */
-    simSecondsNow,
-  };
+  return { vehicles, passing, waitingStop, simSecondsNow: liveSecondsNow };
 }
