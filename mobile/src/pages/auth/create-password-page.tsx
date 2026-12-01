@@ -9,31 +9,38 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Text } from '@/components/ui/text';
 import { ROUTES } from '@/constants/routes';
-import { useSendOtp } from '@/hooks/use-auth';
+import { useAccountSignUp } from '@/hooks/use-account-sign-up';
 import { useZodForm } from '@/hooks/use-zod-form';
 import { useRegistrationStore } from '@/store/registration-store';
-import { passwordSchema } from '@/validators/auth-schema';
+import { PASSWORD_MIN_LENGTH, passwordSchema } from '@/validators/auth-schema';
 
-/** Create Commuter Account — step 2 of 3: password (step not drawn on the boards). */
-export function CommuterPasswordPage() {
-  const phone = useRegistrationStore((s) => s.commuter.phone ?? '');
-  const sendOtp = useSendOtp();
+export function CreatePasswordPage({ role }: { role: 'commuter' | 'driver' }) {
+  const draft = useRegistrationStore((s) => s[role]);
+  const { start } = useAccountSignUp();
   const form = useZodForm(passwordSchema, { password: '', confirmPassword: '', acceptTerms: false });
 
-  const next = form.handleSubmit(() =>
-    sendOtp.mutate(phone, { onSuccess: () => router.push(ROUTES.commuterVerify) })
+  const next = form.handleSubmit((values) =>
+    start.mutate(
+      {
+        email: draft.email ?? '',
+        username: draft.username ?? '',
+        password: values.password,
+        legalAccepted: values.acceptTerms,
+      },
+      { onSuccess: () => router.push(role === 'driver' ? ROUTES.driverRegVerify : ROUTES.commuterVerify) }
+    )
   );
 
   return (
     <AuthScreen
       footer={
-        <Button onPress={next} disabled={sendOtp.isPending}>
-          <Text>{sendOtp.isPending ? 'Sending code…' : 'Next'}</Text>
+        <Button onPress={next} disabled={start.isPending}>
+          <Text>{start.isPending ? 'Sending code…' : 'Next'}</Text>
         </Button>
       }>
       <View className="gap-6">
-        <StepIndicator total={3} current={2} />
-        <AuthTitle title="Create Password" subtitle="Use at least 8 characters to keep your account safe." />
+        <StepIndicator total={3} current={role === 'driver' ? 1 : 2} />
+        <AuthTitle title="Create Password" subtitle={`Use at least ${PASSWORD_MIN_LENGTH} characters to keep your account safe.`} />
         <View className="gap-3">
           <FormInput
             icon={LockIcon}
@@ -72,6 +79,7 @@ export function CommuterPasswordPage() {
           {!!form.errors.acceptTerms && (
             <Text className="text-xs text-destructive-strong">{form.errors.acceptTerms}</Text>
           )}
+          {!!start.error && <Text className="text-xs text-destructive-strong">{start.error.message}</Text>}
         </View>
       </View>
     </AuthScreen>

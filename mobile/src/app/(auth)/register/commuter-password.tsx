@@ -1,5 +1,5 @@
-import { CommuterPasswordPage } from '@/pages/auth/commuter-password-page';
+import { CreatePasswordPage } from '@/pages/auth/create-password-page';
 
 export default function Route() {
-  return <CommuterPasswordPage />;
+  return <CreatePasswordPage role="commuter" />;
 }

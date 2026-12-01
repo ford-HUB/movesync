@@ -1,5 +1,5 @@
 import { VerifyOtpPage } from '@/pages/auth/verify-otp-page';
 
 export default function Route() {
-  return <VerifyOtpPage purpose="login" />;
+  return <VerifyOtpPage purpose="device" />;
 }

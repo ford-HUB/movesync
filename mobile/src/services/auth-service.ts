@@ -1,29 +1,19 @@
-// Mock auth. Real auth will be Clerk (email/password, Google OAuth, phone OTP) — see the
-// architecture skill. These keep the same call shapes so screens don't change.
-import { mockResponse } from '@/services/mock-latency';
-import type { SignInMethod, UserRole } from '@/types/user';
+import { apiRequest } from '@/services/api-client';
+import type { RegisterCommuterInput, RegisterDriverInput, SignInMethod, UserRole } from '@/types/user';
+import { registeredUserSchema, ssoSignInResultSchema } from '@/validators/user-schema';
 
-export type SignInResult = { userId: string; role: UserRole; method: SignInMethod };
+export type SignInResult = { userId: string; role: UserRole | null; method: SignInMethod; preferredRole?: UserRole };
 
 export const authService = {
-  signInWithEmail: (input: { email: string; password: string; role: UserRole }) =>
-    mockResponse<SignInResult>({ userId: `u-${input.role}-1`, role: input.role, method: 'email' }, 600),
+  registerCommuter: async (input: RegisterCommuterInput, token: string) =>
+    registeredUserSchema.parse(await apiRequest('/users/commuters', { method: 'POST', body: input, token })),
 
-  signInWithGoogle: (role: UserRole) =>
-    mockResponse<SignInResult>({ userId: `u-${role}-1`, role, method: 'google' }, 600),
+  verifySsoSignIn: async (token: string) =>
+    ssoSignInResultSchema.parse(await apiRequest('/users/sso-sign-in', { method: 'POST', token })),
 
-  sendOtp: (phone: string) => mockResponse({ phone, expiresInSec: 60 }, 500),
+  registerDriver: async (input: RegisterDriverInput, token: string) =>
+    registeredUserSchema.parse(await apiRequest('/users/drivers', { method: 'POST', body: input, token })),
 
-  verifyOtp: (input: { phone: string; code: string; role: UserRole }) =>
-    input.code === '000000'
-      ? Promise.reject(new Error('Invalid code. Please try again.'))
-      : mockResponse<SignInResult>({ userId: `u-${input.role}-1`, role: input.role, method: 'phone' }, 600),
+  getMe: async (token: string) => registeredUserSchema.parse(await apiRequest('/users/me', { token })),
 
-  registerCommuter: (input: { fullName: string; email: string }) =>
-    mockResponse({ userId: 'u-commuter-new', ...input }, 700),
-
-  registerDriver: (input: { fullName: string; plateNumber: string }) =>
-    mockResponse({ userId: 'u-driver-new', ...input }, 900),
-
-  requestPasswordReset: (email: string) => mockResponse({ email }, 600),
 };

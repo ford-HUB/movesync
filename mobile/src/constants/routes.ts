@@ -11,15 +11,17 @@ export const ROUTES = {
   // auth
   entry: '/entry',
   login: '/login',
-  phoneSignIn: '/phone-sign-in',
-  verifyOtp: '/verify-otp',
+  verifyDevice: '/verify-device',
   forgotPassword: '/forgot-password',
   createAccount: '/create-account',
   commuterPersonal: '/register/commuter',
   commuterPassword: '/register/commuter-password',
   commuterVerify: '/register/commuter-verify',
+  commuterSsoProfile: '/register/commuter-sso',
   accountCreated: '/register/account-created',
   driverPersonal: '/register/driver',
+  driverRegPassword: '/register/driver-password',
+  driverRegVerify: '/register/driver-verify',
   driverRegDocuments: '/register/driver-documents',
   driverRegVehicle: '/register/driver-vehicle',
   registrationSubmitted: '/register/submitted',
@@ -48,6 +50,7 @@ export const ROUTES = {
   driverEndTrip: '/driver/end-trip',
   driverTripCompleted: '/driver/trip-completed',
   driverRegistrationStatus: '/driver/registration-status',
+  driverRegistrationCorrections: '/driver/registration-corrections',
   driverDocuments: '/driver/documents',
   driverInformation: '/driver/information',
   driverAssignedRoute: '/driver/assigned-route',
@@ -84,7 +87,10 @@ export const routeTo = {
   planTrip: (optionId: string): Href => ({ pathname: '/commuter/plan/trip/[id]', params: { id: optionId } }),
   transitRoute: (id: string): Href => ({ pathname: '/commuter/route/[id]', params: { id } }),
   driverTrip: (id: string): Href => ({ pathname: '/driver/trip/[id]', params: { id } }),
-  verifyOtp: (phone: string): Href => ({ pathname: '/verify-otp', params: { phone } }),
+  commuterSsoProfile: (method: 'google' | 'facebook'): Href => ({
+    pathname: '/register/commuter-sso',
+    params: { method },
+  }),
 };
 
 /** Where a signed-in user of each role lands. */

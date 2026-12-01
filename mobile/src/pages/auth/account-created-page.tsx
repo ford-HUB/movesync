@@ -1,3 +1,4 @@
+import { useClerk } from '@clerk/expo';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -12,13 +13,16 @@ import { useRegistrationStore } from '@/store/registration-store';
 
 /** Account Created! (onboarding board, row 2). */
 export function AccountCreatedPage() {
+  const clerk = useClerk();
+
   return (
     <Screen
       background={<AuthWave />}
       footer={
         <Button
-          onPress={() => {
+          onPress={async () => {
             useRegistrationStore.getState().reset();
+            if (clerk.session) await clerk.signOut();
             router.replace(ROUTES.login);
           }}>
           <Text>Go to Login</Text>

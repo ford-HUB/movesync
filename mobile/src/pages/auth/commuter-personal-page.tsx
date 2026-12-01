@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CircleUserIcon, MailIcon, PhoneIcon, UserRoundIcon } from 'lucide-react-native';
+import { AtSignIcon, CircleUserIcon, MailIcon, PhoneIcon, UserRoundIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { AuthScreen, AuthTitle } from '@/components/shared/auth-screen';
@@ -15,11 +15,11 @@ import { useZodForm } from '@/hooks/use-zod-form';
 import { useRegistrationStore } from '@/store/registration-store';
 import { commuterPersonalSchema, GENDER_OPTIONS } from '@/validators/auth-schema';
 
-/** Create Commuter Account — step 1 of 3 (onboarding board, row 2). */
 export function CommuterPersonalPage() {
   const draft = useRegistrationStore((s) => s.commuter);
   const form = useZodForm(commuterPersonalSchema, {
     fullName: draft.fullName ?? '',
+    username: draft.username ?? '',
     email: draft.email ?? '',
     phone: draft.phone ?? '',
     birthDate: draft.birthDate ?? '',
@@ -50,6 +50,17 @@ export function CommuterPersonalPage() {
             error={form.errors.fullName}
             autoComplete="name"
             textContentType="name"
+          />
+          <FormInput
+            icon={AtSignIcon}
+            placeholder="Username"
+            value={form.values.username}
+            onChangeText={(v) => form.setValue('username', v)}
+            error={form.errors.username}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username-new"
+            textContentType="username"
           />
           <FormInput
             icon={MailIcon}

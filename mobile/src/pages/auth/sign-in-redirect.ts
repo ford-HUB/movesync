@@ -4,13 +4,12 @@ import { HOME_BY_ROLE, ROUTES } from '@/constants/routes';
 import type { SignInResult } from '@/services/auth-service';
 import { useAuthStore } from '@/store/auth-store';
 
-/** Store the mock session and open the right app (pending drivers see their review status). */
-export function completeSignIn({ userId, role, method }: SignInResult) {
-  const { signIn, driverRegistrationSubmittedAt } = useAuthStore.getState();
-  signIn({ userId, role, method });
-  if (role === 'driver' && driverRegistrationSubmittedAt) {
-    router.replace(ROUTES.driverRegistrationStatus);
-  } else {
-    router.replace(HOME_BY_ROLE[role]);
+export function completeSignIn({ userId, role, method, preferredRole = 'commuter' }: SignInResult) {
+  if (!role && preferredRole === 'driver') {
+    router.replace(ROUTES.driverPersonal);
+    return;
   }
+  const resolved = role ?? preferredRole;
+  useAuthStore.getState().signIn({ userId, role: resolved, method });
+  router.replace(HOME_BY_ROLE[resolved]);
 }
