@@ -1,0 +1,634 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated"
+  runtime             = "nodejs"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+  previewFeatures     = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+enum UserRole {
+  commuter
+  driver
+  admin
+
+  @@map("user_role")
+}
+
+enum AccountStatus {
+  active
+  suspended
+
+  @@map("account_status")
+}
+
+enum Gender {
+  male
+  female
+  prefer_not_to_say
+
+  @@map("gender")
+}
+
+enum ApplicationStatus {
+  pending_review
+  under_review
+  correction_requested
+  approved
+  rejected
+
+  @@map("application_status")
+}
+
+enum VehicleType {
+  jeepney
+  modern_jeepney
+  bus
+  uv_express
+
+  @@map("vehicle_type")
+}
+
+enum LicenseType {
+  professional
+  non_professional
+
+  @@map("license_type")
+}
+
+enum DocumentType {
+  profile_photo
+  drivers_license_front
+  drivers_license_back
+  nbi_clearance
+  or_cr
+  ltfrb_franchise
+  insurance
+  vehicle_photo
+  vehicle_model
+
+  @@map("document_type")
+}
+
+enum DocumentStatus {
+  pending_verification
+  verified
+  invalid
+  correction_required
+
+  @@map("document_status")
+}
+
+enum CorrectionTargetType {
+  field
+  document
+
+  @@map("correction_target_type")
+}
+
+enum ApplicationEventType {
+  submitted
+  review_started
+  document_verified
+  document_invalidated
+  document_correction_requested
+  checklist_updated
+  note_added
+  corrections_requested
+  resubmitted
+  approved
+  rejected
+
+  @@map("application_event_type")
+}
+
+enum NotificationType {
+  application_submitted
+  application_resubmitted
+  application_approved
+  application_rejected
+  corrections_requested
+  route_assigned
+  subscription_expiring
+  vehicle_approaching
+  trip_delayed
+  route_updated
+  new_route
+  vehicle_model_submitted
+  vehicle_model_reviewed
+
+  @@map("notification_type")
+}
+
+model User {
+  id             String        @id @default(uuid()) @db.Uuid
+  clerkUserId    String        @unique @map("clerk_user_id")
+  role           UserRole
+  status         AccountStatus @default(active)
+  fullName       String        @map("full_name")
+  email          String?       @unique
+  phone          String?       @unique
+  birthDate      DateTime?     @map("birth_date") @db.Date
+  gender         Gender?
+  avatarKey      String?       @map("avatar_key")
+  avatarPresetId String?       @map("avatar_preset_id")
+  rideAlerts     Boolean       @default(true) @map("ride_alerts")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driverApplications   DriverApplication[]     @relation("ApplicationDriver")
+  decidedApplications  DriverApplication[]     @relation("ApplicationDecidedBy")
+  reviewedDocuments    ApplicationDocument[]   @relation("DocumentReviewedBy")
+  updatedChecks        ApplicationCheck[]      @relation("CheckUpdatedBy")
+  applicationNotes     ApplicationNote[]       @relation("NoteAuthor")
+  requestedCorrections ApplicationCorrection[] @relation("CorrectionRequestedBy")
+  applicationEvents    ApplicationEvent[]      @relation("EventActor")
+  notifications        Notification[]          @relation("NotificationRecipient")
+  vehicle              Vehicle?                @relation("VehicleDriver")
+  reviewedModels       VehicleModel[]          @relation("VehicleModelReviewedBy")
+  routeAssignments     RouteAssignment[]       @relation("AssignmentAssignedBy")
+  trips                Trip[]                  @relation("TripDriver")
+  savedPlaces          SavedPlace[]
+  subscriptions        DriverSubscription[]    @relation("SubscriptionDriver")
+  createdSubscriptions DriverSubscription[]    @relation("SubscriptionCreatedBy")
+  rideFollow           RideFollow?
+
+  @@map("users")
+}
+
+model DriverApplication {
+  id                String            @id @default(uuid()) @db.Uuid
+  number            Int               @unique @default(autoincrement())
+  driverId          String            @map("driver_id") @db.Uuid
+  status            ApplicationStatus @default(pending_review)
+  address           String
+  licenseNumber     String            @map("license_number")
+  licenseType       LicenseType       @map("license_type")
+  licenseExpiry     DateTime          @map("license_expiry") @db.Date
+  vehicleType       VehicleType       @map("vehicle_type")
+  plateNumber       String            @map("plate_number")
+  vehicleMake       String            @map("vehicle_make")
+  vehicleModel      String            @map("vehicle_model")
+  vehicleYear       Int?              @map("vehicle_year")
+  vehicleColor      String?           @map("vehicle_color")
+  passengerCapacity Int               @map("passenger_capacity")
+  preferredRoute    String?           @map("preferred_route")
+  experienceYears   Int?              @map("experience_years")
+  remarks           String?
+  submittedAt       DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewStartedAt   DateTime?         @map("review_started_at") @db.Timestamptz(3)
+  decidedAt         DateTime?         @map("decided_at") @db.Timestamptz(3)
+  decidedById       String?           @map("decided_by_id") @db.Uuid
+  decisionReason    String?           @map("decision_reason")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driver      User                    @relation("ApplicationDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  decidedBy   User?                   @relation("ApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  documents   ApplicationDocument[]
+  checks      ApplicationCheck[]
+  notes       ApplicationNote[]
+  corrections ApplicationCorrection[]
+  events      ApplicationEvent[]
+  vehicle     Vehicle?
+
+  @@index([status, submittedAt])
+  @@index([driverId])
+  @@index([plateNumber])
+  @@map("driver_applications")
+}
+
+model ApplicationDocument {
+  id            String         @id @default(uuid()) @db.Uuid
+  applicationId String         @map("application_id") @db.Uuid
+  type          DocumentType
+  storageKey    String         @map("storage_key")
+  fileName      String         @map("file_name")
+  mimeType      String         @map("mime_type")
+  sizeBytes     Int            @map("size_bytes")
+  status        DocumentStatus @default(pending_verification)
+  statusReason  String?        @map("status_reason")
+  reviewedById  String?        @map("reviewed_by_id") @db.Uuid
+  reviewedAt    DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  uploadedAt    DateTime       @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  application DriverApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  reviewedBy  User?             @relation("DocumentReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@unique([applicationId, type])
+  @@map("application_documents")
+}
+
+model ApplicationCheck {
+  applicationId String   @map("application_id") @db.Uuid
+  key           String
+  checked       Boolean
+  updatedById   String   @map("updated_by_id") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application DriverApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  updatedBy   User              @relation("CheckUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@id([applicationId, key])
+  @@map("application_checks")
+}
+
+model ApplicationNote {
+  id            String   @id @default(uuid()) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  authorId      String   @map("author_id") @db.Uuid
+  body          String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application DriverApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  author      User              @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@map("application_notes")
+}
+
+model ApplicationCorrection {
+  id            String               @id @default(uuid()) @db.Uuid
+  applicationId String               @map("application_id") @db.Uuid
+  targetType    CorrectionTargetType @map("target_type")
+  target        String
+  reason        String
+  requestedById String               @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime             @default(now()) @map("requested_at") @db.Timestamptz(3)
+  resolvedAt    DateTime?            @map("resolved_at") @db.Timestamptz(3)
+
+  application DriverApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  requestedBy User              @relation("CorrectionRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, resolvedAt])
+  @@map("application_corrections")
+}
+
+model ApplicationEvent {
+  id            String               @id @default(uuid()) @db.Uuid
+  applicationId String               @map("application_id") @db.Uuid
+  actorId       String?              @map("actor_id") @db.Uuid
+  type          ApplicationEventType
+  message       String?
+  metadata      Json?
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application DriverApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  actor       User?             @relation("EventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
+}
+
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  recipientId   String           @map("recipient_id") @db.Uuid
+  type          NotificationType
+  title         String
+  body          String
+  applicationId String?          @map("application_id") @db.Uuid
+  metadata      Json?
+  readAt        DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  recipient User @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+  @@map("notifications")
+}
+
+enum VehicleStatus {
+  active
+  inactive
+  maintenance
+
+  @@map("vehicle_status")
+}
+
+enum RouteStatus {
+  active
+  inactive
+
+  @@map("route_status")
+}
+
+enum TripStatus {
+  active
+  completed
+  cancelled
+
+  @@map("trip_status")
+}
+
+enum TrackingStatus {
+  live
+  delayed
+  lost
+
+  @@map("tracking_status")
+}
+
+enum OccupancyStatus {
+  available
+  nearly_full
+  full
+
+  @@map("occupancy_status")
+}
+
+model Vehicle {
+  id               String        @id @default(uuid()) @db.Uuid
+  driverId         String        @unique @map("driver_id") @db.Uuid
+  applicationId    String?       @unique @map("application_id") @db.Uuid
+  type             VehicleType
+  plateNumber      String        @unique @map("plate_number")
+  make             String
+  model            String
+  year             Int?
+  color            String?
+  capacity         Int
+  capacityVerified Boolean       @default(false) @map("capacity_verified")
+  status           VehicleStatus @default(active)
+  routeId          String?       @map("route_id") @db.Uuid
+  activeModelId    String?       @unique @map("active_model_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driver      User               @relation("VehicleDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  application DriverApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  route       Route?             @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  activeModel VehicleModel?      @relation("ActiveVehicleModel", fields: [activeModelId], references: [id], onDelete: SetNull)
+  models      VehicleModel[]     @relation("VehicleModels")
+  assignments RouteAssignment[]
+  trips       Trip[]
+
+  @@index([routeId])
+  @@index([type, status])
+  @@map("vehicles")
+}
+
+model VehicleModel {
+  id           String         @id @default(uuid()) @db.Uuid
+  vehicleId    String         @map("vehicle_id") @db.Uuid
+  storageKey   String         @map("storage_key")
+  fileName     String         @map("file_name")
+  sizeBytes    Int            @map("size_bytes")
+  status       DocumentStatus @default(pending_verification)
+  statusReason String?        @map("status_reason")
+  reviewedById String?        @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  uploadedAt   DateTime       @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  vehicle    Vehicle  @relation("VehicleModels", fields: [vehicleId], references: [id], onDelete: Cascade)
+  activeFor  Vehicle? @relation("ActiveVehicleModel")
+  reviewedBy User?    @relation("VehicleModelReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId, uploadedAt])
+  @@map("vehicle_models")
+}
+
+model Route {
+  id             String                                     @id @default(uuid()) @db.Uuid
+  code           String
+  name           String
+  vehicleType    VehicleType                                @map("vehicle_type")
+  origin         String
+  destination    String
+  direction      String?
+  status         RouteStatus                                @default(active)
+  distanceMeters Float                                      @default(0) @map("distance_meters")
+  path           Unsupported("geometry(LineString, 4326)")?
+  createdAt      DateTime                                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  stops       RouteStop[]
+  vehicles    Vehicle[]
+  assignments RouteAssignment[]
+  trips       Trip[]
+
+  @@unique([code, name])
+  @@index([status, vehicleType])
+  @@map("routes")
+}
+
+model RouteStop {
+  id                  String @id @default(uuid()) @db.Uuid
+  routeId             String @map("route_id") @db.Uuid
+  sequence            Int
+  name                String
+  lat                 Float
+  lng                 Float
+  distanceAlongMeters Float  @default(0) @map("distance_along_meters")
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, sequence])
+  @@map("route_stops")
+}
+
+model RouteAssignment {
+  id           String    @id @default(uuid()) @db.Uuid
+  vehicleId    String    @map("vehicle_id") @db.Uuid
+  routeId      String    @map("route_id") @db.Uuid
+  assignedById String    @map("assigned_by_id") @db.Uuid
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(3)
+
+  vehicle    Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  route      Route   @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  assignedBy User    @relation("AssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId, assignedAt])
+  @@map("route_assignments")
+}
+
+model Trip {
+  id               String          @id @default(uuid()) @db.Uuid
+  number           Int             @unique @default(autoincrement())
+  driverId         String          @map("driver_id") @db.Uuid
+  vehicleId        String          @map("vehicle_id") @db.Uuid
+  routeId          String          @map("route_id") @db.Uuid
+  status           TripStatus      @default(active)
+  startedAt        DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt          DateTime?       @map("ended_at") @db.Timestamptz(3)
+  endReason        String?         @map("end_reason")
+  occupancy        OccupancyStatus @default(available)
+  occupancyCount   Int?            @map("occupancy_count")
+  peakOccupancy    OccupancyStatus @default(available) @map("peak_occupancy")
+  trackingStatus   TrackingStatus  @default(live) @map("tracking_status")
+  offRoute         Boolean         @default(false) @map("off_route")
+  offRouteStreak   Int             @default(0) @map("off_route_streak")
+  distanceMeters   Float           @default(0) @map("distance_meters")
+  lastLat          Float?          @map("last_lat")
+  lastLng          Float?          @map("last_lng")
+  lastAccuracy     Float?          @map("last_accuracy")
+  lastSpeed        Float?          @map("last_speed")
+  lastHeading      Float?          @map("last_heading")
+  lastAlongMeters  Float?          @map("last_along_meters")
+  lastOffsetMeters Float?          @map("last_offset_meters")
+  avgSpeedMps      Float?          @map("avg_speed_mps")
+  nextStopSequence Int?            @map("next_stop_sequence")
+  lastRecordedAt   DateTime?       @map("last_recorded_at") @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driver           User              @relation("TripDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  vehicle          Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  route            Route             @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  locationPings    LocationPing[]
+  occupancyUpdates OccupancyUpdate[]
+  followers        RideFollow[]
+
+  @@index([status, routeId])
+  @@index([driverId, startedAt])
+  @@index([vehicleId, startedAt])
+  @@index([startedAt])
+  @@map("trips")
+}
+
+model LocationPing {
+  id           BigInt   @id @default(autoincrement())
+  tripId       String   @map("trip_id") @db.Uuid
+  lat          Float
+  lng          Float
+  accuracy     Float?
+  speed        Float?
+  heading      Float?
+  alongMeters  Float?   @map("along_meters")
+  offsetMeters Float?   @map("offset_meters")
+  recordedAt   DateTime @map("recorded_at") @db.Timestamptz(3)
+  receivedAt   DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, recordedAt])
+  @@map("location_pings")
+}
+
+model OccupancyUpdate {
+  id        String          @id @default(uuid()) @db.Uuid
+  tripId    String          @map("trip_id") @db.Uuid
+  status    OccupancyStatus
+  count     Int?
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt])
+  @@map("occupancy_updates")
+}
+
+enum SavedPlaceKind {
+  home
+  work
+  school
+  other
+
+  @@map("saved_place_kind")
+}
+
+enum PlanStatus {
+  active
+  archived
+
+  @@map("plan_status")
+}
+
+enum SubscriptionStatus {
+  active
+  cancelled
+
+  @@map("subscription_status")
+}
+
+model VehicleTypeSetting {
+  vehicleType      VehicleType @id @map("vehicle_type")
+  maxCapacity      Int         @map("max_capacity")
+  baseFareCentavos Int         @default(0) @map("base_fare_centavos")
+  baseKm           Float       @default(4) @map("base_km")
+  perKmCentavos    Int         @default(0) @map("per_km_centavos")
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("vehicle_type_settings")
+}
+
+model SavedPlace {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  label     String
+  kind      SavedPlaceKind
+  name      String
+  area      String
+  lat       Float
+  lng       Float
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("saved_places")
+}
+
+model SubscriptionPlan {
+  id            String     @id @default(uuid()) @db.Uuid
+  name          String     @unique
+  priceCentavos Int        @map("price_centavos")
+  periodMonths  Int        @default(1) @map("period_months")
+  vehicleLimit  Int        @map("vehicle_limit")
+  features      String[]
+  highlighted   Boolean    @default(false)
+  sortOrder     Int        @default(0) @map("sort_order")
+  status        PlanStatus @default(active)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subscriptions DriverSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model DriverSubscription {
+  id             String             @id @default(uuid()) @db.Uuid
+  driverId       String             @map("driver_id") @db.Uuid
+  planId         String             @map("plan_id") @db.Uuid
+  status         SubscriptionStatus @default(active)
+  startsAt       DateTime           @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime           @map("ends_at") @db.Timestamptz(3)
+  createdById    String             @map("created_by_id") @db.Uuid
+  cancelledAt    DateTime?          @map("cancelled_at") @db.Timestamptz(3)
+  expiryWarnedAt DateTime?          @map("expiry_warned_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driver    User             @relation("SubscriptionDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  createdBy User             @relation("SubscriptionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([driverId, endsAt])
+  @@index([status, endsAt])
+  @@map("driver_subscriptions")
+}
+
+model RideFollow {
+  id                    String    @id @default(uuid()) @db.Uuid
+  commuterId            String    @unique @map("commuter_id") @db.Uuid
+  tripId                String    @map("trip_id") @db.Uuid
+  lat                   Float?
+  lng                   Float?
+  approachingNotifiedAt DateTime? @map("approaching_notified_at") @db.Timestamptz(3)
+  delayNotifiedAt       DateTime? @map("delay_notified_at") @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  commuter User @relation(fields: [commuterId], references: [id], onDelete: Cascade)
+  trip     Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("ride_follows")
+}
