@@ -43,12 +43,13 @@ function EditProfileForm({ profile }: { profile: UserProfile }) {
   });
   const update = useUpdateProfile();
   const avatarEditor = useAvatarEditor(profile.avatar);
-  const isGoogle = profile.signInMethod === 'google';
+  const ssoProvider =
+    profile.signInMethod === 'google' ? 'Google' : profile.signInMethod === 'facebook' ? 'Facebook' : null;
   const dirty = FIELDS.some((key) => form.values[key] !== profile[key]);
 
   const save = form.handleSubmit((values) =>
     update.mutate(
-      { ...values, email: isGoogle ? profile.email : values.email },
+      { ...values, email: ssoProvider ? profile.email : values.email },
       { onSuccess: () => router.back() }
     )
   );
@@ -96,15 +97,15 @@ function EditProfileForm({ profile }: { profile: UserProfile }) {
         </FormSection>
 
         <FormSection title="Contact Details">
-          {isGoogle ? (
+          {ssoProvider ? (
             <FormInput
               label="Email Address"
               icon={MailIcon}
               value={profile.email}
               editable={false}
-              hint="Verified with Google. Manage it in your Google account."
+              hint={`Verified with ${ssoProvider}. Manage it in your ${ssoProvider} account.`}
               trailing={
-                <View accessible accessibilityLabel="Verified Google account">
+                <View accessible accessibilityLabel={`Verified ${ssoProvider} account`}>
                   <CheckBadge size={22} />
                 </View>
               }

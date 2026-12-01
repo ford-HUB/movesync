@@ -1,25 +1,26 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { useApiToken } from '@/hooks/use-driver-application';
 import { userKeys } from '@/hooks/use-profile';
 import { pickAvatarPhoto, type PhotoSource } from '@/services/avatar-photo-picker';
 import { userService } from '@/services/user-service';
-import { useAuthStore } from '@/store/auth-store';
 import type { AvatarChange, ProfileAvatar } from '@/types/user';
 
 export function useUpdateAvatar() {
-  const role = useAuthStore((s) => s.session?.role ?? 'commuter');
+  const token = useApiToken();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (change: AvatarChange) => {
+    mutationFn: async (change: AvatarChange) => {
+      const value = await token();
       switch (change.kind) {
         case 'photo':
-          return userService.uploadAvatarPhoto(role, change.file);
+          return userService.uploadAvatarPhoto(value, change.file);
         case 'preset':
-          return userService.setAvatarPreset(role, change.presetId);
+          return userService.setAvatarPreset(value, change.presetId);
         case 'remove':
-          return userService.removeAvatar(role);
+          return userService.removeAvatar(value);
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: userKeys.all }),

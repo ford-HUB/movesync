@@ -1,3 +1,4 @@
+import { useClerk } from '@clerk/expo';
 import { router } from 'expo-router';
 import { LogOutIcon } from 'lucide-react-native';
 import { useState } from 'react';
@@ -15,13 +16,14 @@ type LogoutRowProps = {
 
 export function LogoutRow({ variant, className }: LogoutRowProps) {
   const [open, setOpen] = useState(false);
+  const clerk = useClerk();
 
   const logOut = () => {
     setOpen(false);
     router.dismissAll();
     router.replace(ROUTES.entry);
-    // Sign out after navigating so the protected guard doesn't redirect mid-transition.
     useAuthStore.getState().signOut();
+    void clerk.signOut();
   };
 
   return (
