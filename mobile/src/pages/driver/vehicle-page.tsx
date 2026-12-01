@@ -8,15 +8,18 @@ import { LoadingState } from '@/components/shared/misc';
 import { Screen } from '@/components/shared/screen';
 import { ScreenHeader } from '@/components/shared/screen-header';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { VehicleModelSection } from '@/components/driver/vehicle-model-section';
 import { VehicleIllustration } from '@/components/shared/vehicle-illustration';
+import { PlyModelView } from '@/components/transit/ply-model-view';
 import { Text } from '@/components/ui/text';
 import { ROUTES } from '@/constants/routes';
 import { VEHICLE_TYPES } from '@/constants/vehicle-types';
 import { useDriverVehicle } from '@/hooks/use-driver';
+import { useMyVehicleModel } from '@/hooks/use-vehicle-model';
 
-/** My Vehicle — not drawn on the board; composed from the Approved card + key-value rows. */
 export function DriverVehiclePage() {
   const { data: v } = useDriverVehicle();
+  const { data: model } = useMyVehicleModel();
 
   return (
     <Screen header={<ScreenHeader title="My Vehicle" showBack={false} />} bottomInset={false}>
@@ -24,7 +27,14 @@ export function DriverVehiclePage() {
         <LoadingState />
       ) : (
         <View className="gap-4 pt-2">
-          <VehicleIllustration type={v.type} className="h-44 self-center" />
+          <PlyModelView
+            modelId={model?.active?.id ?? null}
+            type={v.type}
+            label={`3D model of ${v.plateNumber}`}
+            caption="Drag to turn your 3D model"
+            className="h-56"
+            fallback={<VehicleIllustration type={v.type} className="h-44 self-center" />}
+          />
           <View className="flex-row items-center justify-between">
             <Text className="text-xl font-bold">{v.name}</Text>
             <StatusBadge label="Approved" tone="success" />
@@ -36,6 +46,7 @@ export function DriverVehiclePage() {
             <KeyValueRow label="Capacity" value={`${v.capacity} seats`} />
             <KeyValueRow label="Assigned Route" value={v.assignedRoute} last />
           </View>
+          <VehicleModelSection />
           <ListRow variant="card" icon={FileTextIcon} title="Vehicle Documents" onPress={() => router.push(ROUTES.driverDocuments)} />
         </View>
       )}

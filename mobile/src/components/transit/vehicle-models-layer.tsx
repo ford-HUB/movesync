@@ -1,48 +1,39 @@
 /* eslint-disable react/no-unknown-property -- R3F JSX props are three.js object properties */
-import { memo, Suspense, useMemo, useRef } from 'react';
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react';
 import Animated from 'react-native-reanimated';
-import { Color, Mesh, MeshStandardMaterial, type Group, type Material } from 'three';
+import { DoubleSide, Mesh, MeshStandardMaterial, type Group, type Material } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { useDrawnFrameSync } from '@/components/shared/interactive-map';
 import { adaptGLContext, Canvas, modelUrl, useFrame, useLoader } from '@/components/transit/three-fiber';
 import { OCCUPANCY_STATUS } from '@/constants/status';
 import { useThemeColors } from '@/hooks/use-theme-colors';
+import { useVehicleModelGeometries } from '@/hooks/use-vehicle-model';
 import { poseAt, vehicleKmAt } from '@/lib/fleet-sim';
 import { projectToMap, type MapView } from '@/lib/map';
+import type { VehicleModelGeometry } from '@/lib/ply-geometry';
 import { themeColor } from '@/lib/three-color';
-import type { FleetSeed, LiveLine, OccupancyStatus } from '@/types/transit';
+import type { FleetSeed, LiveLine, OccupancyStatus, VehicleType } from '@/types/transit';
 
-export type ModelVehicleType = 'bus' | 'uv_express';
+type DefaultModelType = 'bus' | 'uv_express';
 
 // Pivot is the base centre, real-world metres, front = +Z (Low Poly Vehicles Pack, assets/3D-model).
-const MODELS: Record<
-  ModelVehicleType,
-  {
-    source: number;
-    bodyMaterials: string[];
-    trimMaterials: string[];
-    lengthM: number;
-    widthM: number;
-    /** Extra exaggeration so short vans stay tappable-looking next to 11 m buses. */
-    boost: number;
-  }
-> = {
+type ModelSpec = { source: number; trimMaterials: string[]; lengthM: number; widthM: number };
+
+const BOOST: Record<VehicleType, number> = { bus: 1, jeepney: 1.2, uv_express: 1.45 };
+
+const MODELS: Record<DefaultModelType, ModelSpec> = {
   bus: {
     source: require('@/assets/3D-model/GLB/city_bus.glb'),
-    bodyMaterials: ['teal'],
     trimMaterials: [],
     lengthM: 11.1,
     widthM: 2.6,
-    boost: 1,
   },
   uv_express: {
     source: require('@/assets/3D-model/GLB/delivery_van.glb'),
-    bodyMaterials: ['white'],
     trimMaterials: ['carblue'],
     lengthM: 5.5,
     widthM: 2.1,
-    boost: 1.45,
   },
 };
 
@@ -57,7 +48,8 @@ const pxPerMetre = (zoom: number) => Math.min(7, Math.max(2.8, 4.2 * 2 ** ((zoom
 
 export type ModelVehicle = {
   id: string;
-  type: ModelVehicleType;
+  type: VehicleType;
+  modelId: string | null;
   occupancy: OccupancyStatus;
   seed: FleetSeed;
   line: LiveLine;
@@ -74,35 +66,51 @@ type LayerProps = {
 
 type ModelProps = Omit<LayerProps, 'vehicles' | 'selectedId'> & {
   vehicle: ModelVehicle;
+  custom: VehicleModelGeometry | undefined;
   statusColor: string;
   trimColor: string;
   selected: boolean;
 };
 
-function VehicleModel({ vehicle, liveView, size, simSecondsNow, statusColor, trimColor, selected }: ModelProps) {
-  const spec = MODELS[vehicle.type];
+function DefaultBody({ spec, trimColor }: { spec: ModelSpec; trimColor: string }) {
   const gltf = useLoader(GLTFLoader, modelUrl(spec.source));
-  const placed = useRef<Group>(null);
-  const scaler = useRef<Group>(null);
-  const heading = useRef<Group>(null);
-
-  // Each vehicle needs its own material instances to carry its own status color.
   const object = useMemo(() => {
-    const body = themeColor(statusColor);
     const trim = themeColor(trimColor);
-    const recolor = (m: Material) => {
-      if (!(m instanceof MeshStandardMaterial)) return m;
-      // The pack's "white" material glows (emissive), which would wash out the status color.
-      if (spec.bodyMaterials.includes(m.name)) return Object.assign(m.clone(), { color: body, emissive: new Color(0) });
-      if (spec.trimMaterials.includes(m.name)) return Object.assign(m.clone(), { color: trim });
-      return m;
-    };
+    const recolor = (m: Material) =>
+      m instanceof MeshStandardMaterial && spec.trimMaterials.includes(m.name) ? Object.assign(m.clone(), { color: trim }) : m;
     const root = gltf.scene.clone(true);
     root.traverse((o) => {
       if (o instanceof Mesh) o.material = Array.isArray(o.material) ? o.material.map(recolor) : recolor(o.material);
     });
     return root;
-  }, [gltf, spec, statusColor, trimColor]);
+  }, [gltf, spec, trimColor]);
+  return <primitive object={object} />;
+}
+
+function CustomBody({ model }: { model: VehicleModelGeometry }) {
+  const material = useMemo(
+    () =>
+      new MeshStandardMaterial({
+        color: model.hasColors ? 0xffffff : 0xb8bcc4,
+        vertexColors: model.hasColors,
+        roughness: 0.75,
+        metalness: 0.05,
+        side: DoubleSide,
+      }),
+    [model]
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  return <mesh geometry={model.geometry} material={material} />;
+}
+
+function VehicleModel({ vehicle, custom, liveView, size, simSecondsNow, statusColor, trimColor, selected }: ModelProps) {
+  const spec = MODELS[vehicle.type === 'jeepney' ? 'uv_express' : vehicle.type];
+  const lengthM = custom?.lengthM ?? spec.lengthM;
+  const widthM = custom?.widthM ?? spec.widthM;
+  const boost = BOOST[vehicle.type];
+  const placed = useRef<Group>(null);
+  const scaler = useRef<Group>(null);
+  const heading = useRef<Group>(null);
 
   useFrame(() => {
     const group = placed.current;
@@ -117,31 +125,35 @@ function VehicleModel({ vehicle, liveView, size, simSecondsNow, statusColor, tri
       p.y < size.height + CULL_MARGIN_PX;
     if (!group.visible) return;
     group.position.set(p.x - size.width / 2, size.height / 2 - p.y, 0);
-    scaler.current?.scale.setScalar(pxPerMetre(view.zoom) * spec.boost);
-    // Bearing is clockwise from north; the model's +Z front starts out pointing screen-down.
+    scaler.current?.scale.setScalar(pxPerMetre(view.zoom) * boost);
     if (heading.current) heading.current.rotation.z = Math.PI - (pose.bearingDeg * Math.PI) / 180;
   });
 
-  // Inside `scaler` everything is in metres.
-  const ringInner = spec.lengthM / 2 + 1;
+  const ringInner = lengthM / 2 + 0.6;
+  const ringWidth = selected ? 1.6 : 0.9;
+  const ringColor = themeColor(statusColor);
 
   return (
     <group ref={placed} visible={false}>
       <group rotation-x={-TILT_RAD}>
         <group ref={scaler}>
           <group ref={heading}>
-            <mesh position-z={0.05} scale={[spec.widthM * 0.8, spec.lengthM * 0.58, 1]}>
+            <mesh position-z={0.05} scale={[widthM * 0.8, lengthM * 0.58, 1]}>
               <circleGeometry args={[1, 24]} />
               <meshBasicMaterial color="black" transparent opacity={0.18} depthWrite={false} />
             </mesh>
+            <mesh position-z={0.1}>
+              <ringGeometry args={[ringInner, ringInner + ringWidth, 48]} />
+              <meshBasicMaterial color={ringColor} />
+            </mesh>
             {selected && (
               <mesh position-z={0.1}>
-                <ringGeometry args={[ringInner, ringInner + 0.8, 48]} />
-                <meshBasicMaterial color={themeColor(statusColor)} />
+                <ringGeometry args={[ringInner + ringWidth, ringInner + ringWidth + 0.35, 48]} />
+                <meshBasicMaterial color={themeColor(trimColor)} />
               </mesh>
             )}
             <group rotation-x={Math.PI / 2}>
-              <primitive object={object} />
+              {custom ? <CustomBody model={custom} /> : <DefaultBody spec={spec} trimColor={trimColor} />}
             </group>
           </group>
         </group>
@@ -161,7 +173,6 @@ function DrawnFrameReporter({ liveView, onDrawn }: { liveView: () => MapView; on
   return null;
 }
 
-/** Transparent 3D layer over the map: buses and vans driving their lines, body colored by occupancy. */
 export const VehicleModelsLayer = memo(function VehicleModelsLayer({
   vehicles,
   liveView,
@@ -170,6 +181,7 @@ export const VehicleModelsLayer = memo(function VehicleModelsLayer({
   selectedId,
 }: LayerProps) {
   const colors = useThemeColors();
+  const geometries = useVehicleModelGeometries(vehicles);
   const { style, markDrawn } = useDrawnFrameSync();
   return (
     <Animated.View
@@ -203,6 +215,7 @@ export const VehicleModelsLayer = memo(function VehicleModelsLayer({
             <VehicleModel
               key={v.id}
               vehicle={v}
+              custom={v.modelId ? geometries.get(v.modelId) : undefined}
               liveView={liveView}
               size={size}
               simSecondsNow={simSecondsNow}
