@@ -1,4 +1,5 @@
 import '../../global.css';
+import '@/tasks/location-task';
 
 import { Stack } from 'expo-router';
 

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/utils';
@@ -19,6 +19,7 @@ type ScreenProps = {
   bottomInset?: boolean;
   /** Decorative layer behind everything (e.g. the auth wave). */
   background?: ReactNode;
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 /** Standard screen: optional header, scrollable content (max-w-md), pinned footer. */
@@ -32,6 +33,7 @@ export function Screen({
   topInset = !header,
   bottomInset = true,
   background,
+  refreshControl,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
@@ -47,7 +49,8 @@ export function Screen({
             className="flex-1"
             contentContainerClassName={cn('w-full max-w-md grow self-center px-6 pb-6', contentClassName)}
             keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
+            showsVerticalScrollIndicator={false}
+            refreshControl={refreshControl}>
             {children}
           </ScrollView>
         ) : (
