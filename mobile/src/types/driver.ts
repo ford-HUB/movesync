@@ -1,6 +1,31 @@
-import type { OccupancyStatus, VehicleType } from '@/types/transit';
+import type { z } from 'zod';
 
-export type RegistrationStatus = 'pending_review' | 'under_review' | 'approved' | 'rejected';
+import type { OccupancyStatus, VehicleType } from '@/types/transit';
+import type {
+  APPLICATION_VEHICLE_TYPES,
+  DOCUMENT_TYPES,
+  documentFileSchema,
+  driverApplicationSchema,
+  LICENSE_TYPES,
+} from '@/validators/driver-application-schema';
+
+export type DriverApplication = z.infer<typeof driverApplicationSchema>;
+
+export type RegistrationStatus = DriverApplication['status'];
+
+export type DriverCorrection = DriverApplication['corrections'][number];
+
+export type DriverApplicationValues = DriverApplication['values'];
+
+export type DriverDocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export type ApplicationVehicleType = (typeof APPLICATION_VEHICLE_TYPES)[number];
+
+export type LicenseType = (typeof LICENSE_TYPES)[number];
+
+export type DriverDocumentFile = z.infer<typeof documentFileSchema>;
+
+export type DriverDocumentFiles = Partial<Record<DriverDocumentType, DriverDocumentFile>>;
 
 export type DriverVehicle = {
   id: string;
@@ -29,7 +54,7 @@ export type TripRecord = {
   startTime: string;
   durationMin: number;
   route: string;
-  finalOccupancyCount: number;
+  finalOccupancyCount: number | null;
   capacity: number;
   finalOccupancy: OccupancyStatus;
 };

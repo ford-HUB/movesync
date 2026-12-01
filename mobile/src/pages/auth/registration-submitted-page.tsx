@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { useAuth } from '@clerk/expo';
 import { View } from 'react-native';
 
 import { AuthWave } from '@/components/shared/auth-wave';
@@ -7,11 +7,12 @@ import { Screen } from '@/components/shared/screen';
 import { SuccessHero } from '@/components/shared/success-hero';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { ROUTES } from '@/constants/routes';
+import { completeSignIn } from '@/pages/auth/sign-in-redirect';
 import { useRegistrationStore } from '@/store/registration-store';
 
-/** Registration Submitted! (driver board, registration row). */
 export function RegistrationSubmittedPage() {
+  const { userId } = useAuth();
+
   return (
     <Screen
       background={<AuthWave />}
@@ -19,9 +20,9 @@ export function RegistrationSubmittedPage() {
         <Button
           onPress={() => {
             useRegistrationStore.getState().reset();
-            router.replace(ROUTES.login);
+            completeSignIn({ userId: userId ?? '', role: 'driver', method: 'email' });
           }}>
-          <Text>Back to Login</Text>
+          <Text>View Registration Status</Text>
         </Button>
       }>
       <View className="flex-1 items-center justify-center gap-4 pt-10">
@@ -32,8 +33,8 @@ export function RegistrationSubmittedPage() {
         </Text>
         <View className="mt-4 w-full">
           <InfoCallout>
-            You&apos;ll receive a notification once your registration is approved by the
-            administrator.
+            You can check the review status anytime. We&apos;ll let you know if the administrator needs any
+            corrections.
           </InfoCallout>
         </View>
       </View>
