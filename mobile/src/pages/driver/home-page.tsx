@@ -11,15 +11,14 @@ import { UserAvatar } from '@/components/shared/user-avatar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ROUTES } from '@/constants/routes';
-import { useDriverVehicle } from '@/hooks/use-driver';
+import { useDriverTrip, useDriverVehicle } from '@/hooks/use-driver';
 import { useProfile } from '@/hooks/use-profile';
-import { useTripStore } from '@/store/trip-store';
 
 /** Driver Home (driver board #8). */
 export function DriverHomePage() {
   const { data: vehicle } = useDriverVehicle();
   const { data: profile } = useProfile();
-  const onDuty = useTripStore((s) => !!s.activeTrip);
+  const onDuty = !!useDriverTrip().trip;
 
   return (
     <Screen bottomInset={false}>

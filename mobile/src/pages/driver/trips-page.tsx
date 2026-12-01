@@ -9,14 +9,13 @@ import { OccupancyBadge } from '@/components/shared/status-badge';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ROUTES, routeTo } from '@/constants/routes';
-import { useTripHistory } from '@/hooks/use-driver';
+import { useDriverTrip, useTripHistory } from '@/hooks/use-driver';
 import { formatDate, formatDuration } from '@/lib/format';
-import { useTripStore } from '@/store/trip-store';
 
 /** My Trips / Trip History — not drawn on the board; composed from list + badge patterns. */
 export function DriverTripsPage() {
   const { data: trips } = useTripHistory();
-  const onDuty = useTripStore((s) => !!s.activeTrip);
+  const onDuty = !!useDriverTrip().trip;
 
   return (
     <Screen header={<ScreenHeader title="My Trips" showBack={false} />} bottomInset={false}>
@@ -47,9 +46,11 @@ export function DriverTripsPage() {
                 </Text>
                 <View className="flex-row items-center gap-2">
                   <OccupancyBadge status={t.finalOccupancy} />
-                  <Text variant="muted" className="text-xs">
-                    {t.finalOccupancyCount} / {t.capacity}
-                  </Text>
+                  {t.finalOccupancyCount !== null && (
+                    <Text variant="muted" className="text-xs">
+                      {t.finalOccupancyCount} / {t.capacity}
+                    </Text>
+                  )}
                 </View>
               </View>
               <Icon as={ChevronRightIcon} size={20} className="text-muted-foreground" />

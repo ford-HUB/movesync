@@ -8,31 +8,16 @@ import { LoadingState } from '@/components/shared/misc';
 import { Screen } from '@/components/shared/screen';
 import { ScreenHeader } from '@/components/shared/screen-header';
 import { OccupancyBadge } from '@/components/shared/status-badge';
+import { OCCUPANCY_STATUS } from '@/constants/status';
 import { useDriverVehicle, useTripHistory } from '@/hooks/use-driver';
 import { formatDate, formatDuration } from '@/lib/format';
-import { useTripStore } from '@/store/trip-store';
 import type { TripRecord } from '@/types/driver';
 
-/** Trip Details (from Trip Completed / My Trips) — composed from the End Trip summary. */
 export function DriverTripDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: vehicle } = useDriverVehicle();
   const { data: history } = useTripHistory();
-  const last = useTripStore((s) => s.lastCompletedTrip);
-
-  const trip: TripRecord | undefined =
-    id === 'latest' && last && vehicle
-      ? {
-          id: 'latest',
-          date: new Date(last.startedAt).toISOString().slice(0, 10),
-          startTime: new Date(last.startedAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
-          durationMin: (last.endedAt - last.startedAt) / 60_000,
-          route: vehicle.assignedRoute,
-          finalOccupancyCount: last.occupancyCount,
-          capacity: vehicle.capacity,
-          finalOccupancy: last.occupancy,
-        }
-      : history?.find((t) => t.id === id);
+  const trip: TripRecord | undefined = id === 'latest' ? history?.[0] : history?.find((t) => t.id === id);
 
   return (
     <Screen header={<ScreenHeader title="Trip Details" />}>
@@ -48,7 +33,11 @@ export function DriverTripDetailPage() {
             <KeyValueRow
               icon={UsersIcon}
               label="Final Occupancy"
-              value={`${trip.finalOccupancyCount} / ${trip.capacity}`}
+              value={
+                trip.finalOccupancyCount === null
+                  ? OCCUPANCY_STATUS[trip.finalOccupancy].label
+                  : `${trip.finalOccupancyCount} / ${trip.capacity}`
+              }
               last
             />
           </View>

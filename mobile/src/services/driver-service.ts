@@ -1,19 +1,35 @@
-import { MOCK_DRIVER_DOCUMENTS, MOCK_DRIVER_VEHICLE, MOCK_TRIP_HISTORY } from '@/mocks/driver';
-import { mockResponse } from '@/services/mock-latency';
-import type { RegistrationStatus } from '@/types/driver';
+import { apiRequest } from '@/services/api-client';
+import {
+  driverAssignmentSchema,
+  locationAckSchema,
+  mySubscriptionSchema,
+  paginatedTripsSchema,
+  tripSchema,
+} from '@/validators/live-schema';
 
-/** Mock review time: a freshly submitted registration is "approved by the admin" after this. */
-const MOCK_REVIEW_MS = 20_000;
+export type LocationPoint = {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  speed?: number;
+  heading?: number;
+  recordedAt: string;
+};
 
 export const driverService = {
-  getVehicle: () => mockResponse(MOCK_DRIVER_VEHICLE),
-  getDocuments: () => mockResponse(MOCK_DRIVER_DOCUMENTS),
-  getTripHistory: () => mockResponse(MOCK_TRIP_HISTORY),
-
-  /** `submittedAt` = when this device submitted a registration (null = existing account). */
-  getRegistrationStatus: (submittedAt: number | null) => {
-    const status: RegistrationStatus =
-      submittedAt && Date.now() - submittedAt < MOCK_REVIEW_MS ? 'under_review' : 'approved';
-    return mockResponse(status);
+  getAssignment: async (token: string) => driverAssignmentSchema.parse(await apiRequest('/drivers/me/assignment', { token })),
+  getSubscription: async (token: string) => mySubscriptionSchema.parse(await apiRequest('/drivers/me/subscription', { token })),
+  getActiveTrip: async (token: string) => {
+    const data = await apiRequest('/trips/active', { token });
+    return data === null || data === undefined ? null : tripSchema.parse(data);
   },
+  getTripHistory: async (token: string) => paginatedTripsSchema.parse(await apiRequest('/trips/mine?pageSize=50', { token })),
+  getTrip: async (token: string, id: string) => tripSchema.parse(await apiRequest(`/trips/${id}`, { token })),
+  startTrip: async (token: string) => tripSchema.parse(await apiRequest('/trips', { method: 'POST', token })),
+  updateOccupancy: async (token: string, tripId: string, body: { status: string; count?: number }) =>
+    tripSchema.parse(await apiRequest(`/trips/${tripId}/occupancy`, { method: 'POST', body, token })),
+  endTrip: async (token: string, tripId: string, body: { finalOccupancy?: string; finalCount?: number }) =>
+    tripSchema.parse(await apiRequest(`/trips/${tripId}/end`, { method: 'POST', body, token })),
+  sendLocations: async (token: string, tripId: string, points: LocationPoint[]) =>
+    locationAckSchema.parse(await apiRequest('/tracking/locations', { method: 'POST', body: { tripId, points }, token })),
 };
