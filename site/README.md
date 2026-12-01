@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MoveSync Admin
 
-## Getting Started
+Administrator web portal (Next.js 16 · Tailwind 4 · shadcn/ui · Clerk · TanStack Query · Axios · React Hook Form + Zod).
 
-First, run the development server:
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local   # fill in the Clerk keys and API URL
+pnpm dev                     # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Notes |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | NestJS base including `/api`, e.g. `http://localhost:9000/api` |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Same Clerk instance as the server |
+| `CLERK_SECRET_KEY` | Server-only, used by `src/proxy.ts` |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/sign-in` |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Add `http://localhost:3001` to `DEVELOPMENT_ORIGIN` in `server/.env` so CORS allows the portal.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Administrator accounts
 
-## Learn More
+There is no sign-up. Admins are provisioned by the server seed:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cd server
+# server/.env: ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD, optional ADMIN_SEED_FULL_NAME
+pnpm prisma:deploy
+pnpm seed:admin
+pnpm seed:dev-applications   # optional sample applications, refuses NODE_ENV=production
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`seed:admin` creates the Clerk user only if it doesn't exist, never changes an existing password, and refuses to promote a non-admin account.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Access model
 
-## Deploy on Vercel
+- `src/proxy.ts` redirects signed-out visitors to `/sign-in` (optimistic check only).
+- `AdminGate` calls `GET /api/v1/admins/me`; a non-admin or suspended account is signed out.
+- Every `/api/v1/driver-applications` and `/api/v1/notifications` endpoint is enforced by the server's `RolesGuard` (`@Roles('admin')`).
+- Drivers submit and resubmit from the mobile app (`/api/v1/drivers/me/application`); each submission notifies every active admin.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/(auth)        sign-in, forgot-password, reset-password
+src/app/(admin)       dashboard, applications, applications/[id], placeholder modules
+src/features/auth     Clerk flows, admin gate, admin session
+src/features/applications   services, hooks, schemas, list + review UI
+src/features/dashboard      stat cards, recent applications
+src/features/notifications  header bell: polls GET /api/v1/notifications every 30 s
+src/lib/api           Axios client, envelope parsing, ApiError
+```
